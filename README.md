@@ -7,7 +7,7 @@ A lab-bound, defensive-only harness with two parts, wired behind one entry point
 ```
 run_harness.sh                      single entry point (and Makefile wrappers)
 harness/                            v2: evidence-labelled family registry + windowed detector (in memory only)
-rules/persistence, rules/acoustic   v2 Sigma drafts (persistence from READ posts; acoustic from an abstract)
+rules/persistence, rules/injection, rules/acoustic   v2 Sigma drafts (persistence and injection from READ posts; acoustic from an abstract)
 tests/                              v2 detector tests (synthetic events)
 detections/ntt-loader/              benign "transform, recover, execute" loader family
   sigma/rules.yml                   behavioral rules (A hunting lead; B, B2, C, G medium)

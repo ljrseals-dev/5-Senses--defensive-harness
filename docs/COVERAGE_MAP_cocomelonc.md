@@ -105,3 +105,8 @@ signatures are rejected in the harness for that reason. Coverage is judged by ex
 - pers-10 (IFEO): sets GlobalFlag 512 under IFEO plus ReportingMode and MonitorProcess under SilentProcessExit, so a program runs when the target exits (parent WerFault.exe per the post); a second variant sets an IFEO Debugger value. Rules P1, P2, P4.
 - pers-12 (Accessibility Features): IFEO Debugger on sethc.exe (and the post lists utilman, osk, Magnify, Narrator, DisplaySwitch). Rule P3. The post names APT3, APT29 and APT41 as users of sticky-keys persistence.
 - Acoustic talk abstract: FSK transport, Goertzel demodulation, DFT-keyed payload, speaker to microphone, then execution; says entropy and signature scanning are defeated. Rules AU1, AU2 (hunting and correlation only).
+
+## Injection update (read: injection-2, injection-7)
+- injection-2 (classic DLL injection): OpenProcess with full access, VirtualAllocEx RWX, WriteProcessMemory of the DLL path, CreateRemoteThread with LoadLibraryA as the start address. Rules I1a. Note: this is the first read post with a remote RWX allocation, so the earlier B2 (RWX at allocation) concept applies cross-process too.
+- injection-7 (SetWindowsHookEx): installs a global WH_KEYBOARD hook (thread ID 0) so a DLL loads into other processes. No remote write or remote thread, so the I1a chain will not see it; I1b covers it. The post reports it failed on Windows 10 and attributes this to Code Integrity Guard, which is a mitigation to validate in the lab.
+- The post reports 5 of 67 AV engines flagged injection-7's sample, which supports not relying on AV alone.

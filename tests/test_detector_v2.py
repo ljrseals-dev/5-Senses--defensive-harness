@@ -94,7 +94,71 @@ def test_audio_plus_loader_chain_outside_5_min_no_au2():
 # ---- registry honesty ----
 def test_registry_labels_unread_families():
     from harness.families import FAMILIES
-    assert FAMILIES["injection"]["evidence"] == "ABSTRACT"
-    assert FAMILIES["injection"]["rules"]["I1 cross-process write + remote thread"] == "SPEC"
     assert FAMILIES["acoustic"]["evidence"] == "ABSTRACT"
     assert all(f["evidence"] for f in FAMILIES.values())
+
+
+# ---- injection (built from READ posts injection-2 and injection-7) ----
+def _inj_chain(ts0=0):
+    return [
+        ev("api_call", api_name="VirtualAllocEx", protection="PAGE_EXECUTE_READWRITE", target_process_guid="victim", image_name="inj.exe", ts=ts0),
+        ev("api_call", api_name="WriteProcessMemory", target_process_guid="victim", image_name="inj.exe", ts=ts0 + 1),
+        ev("remote_thread", start_function="LoadLibraryA", image_name="inj.exe", ts=ts0 + 2),
+    ]
+
+def test_classic_dll_injection_chain_alerts():
+    d = DetectorV2()
+    assert "I1a classic DLL injection chain" in rules(d.run(_inj_chain()), "alert")
+
+def test_remote_thread_at_loadlibrary_alone_alerts():
+    d = DetectorV2()
+    r = d.run([ev("remote_thread", start_function="LoadLibraryW", image_name="inj.exe")])
+    assert "I1a remote thread at LoadLibrary" in rules(r, "alert")
+
+def test_remote_thread_other_function_from_system_path_ignored():
+    d = DetectorV2()
+    assert d.run([ev("remote_thread", start_function="SomeOtherFn", image_name=r"C:\Windows\System32\x.exe")]) == []
+
+def test_remote_thread_from_user_path_is_hunt_only():
+    d = DetectorV2()
+    r = d.run([ev("remote_thread", start_function="SomeOtherFn", image_name=r"C:\Users\x\a.exe")])
+    assert rules(r, "hunt") == ["I1a-hunt remote thread from user-path binary"] and rules(r, "alert") == []
+
+def test_same_process_alloc_is_not_remote():
+    d = DetectorV2()
+    r = d.run([ev("api_call", api_name="VirtualAllocEx", protection="PAGE_EXECUTE_READWRITE", target_process_guid=G, image_name="a.exe")])
+    assert r == []
+
+def test_injection_chain_outside_window_does_not_chain():
+    d = DetectorV2()
+    evs = _inj_chain()
+    evs[2]["ts"] = 500
+    assert "I1a classic DLL injection chain" not in rules(d.run(evs))
+
+def test_global_hook_by_unsigned_binary_is_hunt_only():
+    d = DetectorV2()
+    r = d.run([ev("api_call", api_name="SetWindowsHookExA", thread_id=0, is_signed=False, image_name="hack.exe")])
+    assert rules(r, "hunt") == ["I1b global hook by unsigned binary"] and rules(r, "alert") == []
+
+def test_thread_specific_hook_ignored():
+    d = DetectorV2()
+    assert d.run([ev("api_call", api_name="SetWindowsHookExA", thread_id=1234, is_signed=False, image_name="hack.exe")]) == []
+
+def test_signed_global_hook_ignored():
+    d = DetectorV2()
+    assert d.run([ev("api_call", api_name="SetWindowsHookExA", thread_id=0, is_signed=True, image_name="tool.exe")]) == []
+
+def test_hook_plus_foreign_unsigned_load_alerts():
+    d = DetectorV2()
+    r = d.run([ev("api_call", api_name="SetWindowsHookExA", thread_id=0, is_signed=False, image_name="hack.exe", ts=0),
+               ev("image_load", is_signed=False, loaded_into_foreign_process=True, image_loaded=r"C:\evil.dll", image_name="victim.exe", ts=3)])
+    assert "I1b hook-based DLL injection" in rules(r, "alert")
+
+def test_foreign_signed_load_alone_ignored():
+    d = DetectorV2()
+    assert d.run([ev("image_load", is_signed=True, loaded_into_foreign_process=True, image_loaded=r"C:\Windows\x.dll", image_name="v.exe")]) == []
+
+def test_registry_marks_injection_as_read_and_built():
+    from harness.families import FAMILIES
+    assert FAMILIES["injection"]["evidence"] == "READ"
+    assert FAMILIES["injection"]["rules"]["I1a remote thread at LoadLibrary"] == "BUILT"

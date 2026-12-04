@@ -1,0 +1,72 @@
+# EXPERIMENTAL. Built from two READ posts: injection-2 (remote thread + LoadLibraryA) and injection-7 (SetWindowsHookEx global hook).
+# Field names are placeholders for your Sysmon/EDR schema. Needs lab tuning. Not validated on real telemetry.
+# Evidence: injection-7 states its technique did not work on Windows 10, which it attributes to Code Integrity Guard (CIG).
+# That supports Code Integrity Guard / signed-module enforcement as a mitigation, not only detection.
+title: Remote Thread Started At LoadLibrary In Another Process
+id: dsh-inj-0001
+status: experimental
+description: "I1a. injection-2 allocates RWX memory in a target (VirtualAllocEx), writes a DLL path (WriteProcessMemory), then CreateRemoteThread with LoadLibraryA as the start address. Sysmon Event 8 covers the remote thread."
+logsource: {category: create_remote_thread, product: windows}
+detection:
+  selection:
+    StartFunction|contains: ['LoadLibraryA', 'LoadLibraryW']
+  filter_same_process:
+    SourceImage|endswith: ['\\MsMpEng.exe', '\\csrss.exe']
+  condition: selection and not filter_same_process
+falsepositives: [Some debuggers, accessibility and security tools, game anti-cheat]
+level: high
+tags: [attack.t1055.001]
+---
+title: Remote Thread Into Another Process From User-Writable Path
+id: dsh-inj-0002
+status: experimental
+description: "I1a (broader hunting lead). Any cross-process remote thread whose source binary sits in a user-writable path."
+logsource: {category: create_remote_thread, product: windows}
+detection:
+  selection:
+    SourceImage|contains: ['\\Users\\', '\\AppData\\', '\\Temp\\', '\\Downloads\\']
+  condition: selection
+level: medium
+tags: [attack.t1055]
+---
+title: Cross-Process RWX Allocation Followed By Write
+id: dsh-inj-0003
+status: experimental
+description: "I1a correlation inputs. VirtualAllocEx with PAGE_EXECUTE_READWRITE into another process, then WriteProcessMemory into the same region. Needs cross-process API telemetry from an EDR. Correlation lives in harness/detector_v2.py."
+logsource: {category: api_call, product: windows}
+detection:
+  selection_alloc:
+    ApiName: 'VirtualAllocEx'
+    Protection|contains: 'EXECUTE_READWRITE'
+    IsCrossProcess: 'true'    # normalized field: target process differs from caller (EDR-specific)
+  condition: selection_alloc
+level: medium
+tags: [attack.t1055.001]
+---
+title: Global Windows Hook Installed By Unsigned Binary
+id: dsh-inj-0004
+status: experimental
+description: "I1b. injection-7 installs a WH_KEYBOARD hook with thread ID 0 (global), loading its DLL into other processes. Needs API-call telemetry for SetWindowsHookEx with the thread ID argument."
+logsource: {category: api_call, product: windows}
+detection:
+  selection:
+    ApiName|contains: ['SetWindowsHookExA', 'SetWindowsHookExW']
+    ThreadId: 0
+    Signed: 'false'
+  condition: selection
+falsepositives: [Accessibility tools, input utilities, screen readers, some game overlays]
+level: medium
+tags: [attack.t1055.003, attack.t1056.004]
+---
+title: Unsigned Module Loaded Into Another Process After Hook Install
+id: dsh-inj-0005
+status: experimental
+description: "I1b follow-up. An unsigned DLL loaded into a process that did not start it, shortly after a global hook install. Correlation lives in harness/detector_v2.py. Code Integrity Guard blocks this load on hardened processes."
+logsource: {category: image_load, product: windows}
+detection:
+  selection:
+    Signed: 'false'
+    ImageLoaded|contains: ['\\Users\\', '\\Temp\\', '\\Downloads\\', 'C:\\evil']
+  condition: selection
+level: medium
+tags: [attack.t1055.003]

@@ -14,6 +14,8 @@
 ## v2 additions
 - Persistence rules (P1 to P4) come from two READ posts (pers-10, pers-12) and are drafts. Field names are placeholders; real Sysmon event data may differ.
 - Acoustic rules (AU1, AU2) come from a talk abstract and snippets only. The full source was said to be released after the session and was not read. Audio-stream telemetry is not standard in Sysmon, so these are UNVALIDATED until you confirm a source.
-- Injection (I1) is SPEC only. The injection posts were not read.
+- Injection rules (I1a, I1b) come from two READ posts (injection-2, injection-7). Other injection techniques (the 'advanced injection' post in the scope list was not found; injection-11 and injection-18 were seen as snippets only) are not covered.
+- I1a depends on cross-process API and remote-thread telemetry (Sysmon Event 8 covers the thread; the allocation and write steps need an EDR). Without them only the remote-thread-at-LoadLibrary rule can be validated.
 - 16 v2 tests pass on synthetic events. They check logic, not real detection, and never ran on real telemetry or in CI.
 - Several items in the requested scope list could not be confirmed, and some post numbers conflict with search results. See docs/ROADMAP.md section 1.
+- v2 tests now total 28 (synthetic events). They have not run on real telemetry or on GitHub CI.

@@ -1,6 +1,6 @@
 """Detector v2 (EXPERIMENTAL). Per-process, windowed, in-memory only; writes nothing to disk.
 Families implemented: loader chain (B/B2 + C/G), persistence (P1-P4), acoustic correlation (AU1, AU2).
-Injection is SPEC only (not implemented). All field names are placeholders for your EDR schema.
+Injection I1a (remote thread at LoadLibrary) and I1b (global hook) are implemented from two READ posts. All field names are placeholders for your EDR schema.
 Output tiers: "alert" (correlated or high-signal) vs "hunt" (single low-confidence lead).
 """
 from __future__ import annotations
@@ -18,6 +18,8 @@ CFG = {
     "access_binaries": ["sethc.exe", "utilman.exe", "osk.exe", "magnify.exe", "narrator.exe", "displayswitch.exe"],
     "loader_window": 60,
     "audio_window": 300,
+    "injection_window": 60,
+    "load_library_names": ["loadlibrarya", "loadlibraryw"],
 }
 
 
@@ -47,6 +49,25 @@ class DetectorV2:
             src = e.get("source_image", "").lower()
             if not e.get("start_module") and not any(x in src for x in c["thread_exemptions"]):
                 return ("exec_run", f"Thread started in unbacked memory ({src})")
+        elif t == "api_call" and e.get("api_name") in ("VirtualAllocEx", "WriteProcessMemory"):
+            if (e.get("target_process_guid") and e.get("target_process_guid") != e.get("process_guid")):
+                if e.get("api_name") == "VirtualAllocEx" and "EXECUTE" in e.get("protection", ""):
+                    return ("remote_rwx_alloc", f"Cross-process executable allocation by {img}")
+                if e.get("api_name") == "WriteProcessMemory":
+                    return ("remote_write", f"Cross-process memory write by {img}")
+        elif t == "remote_thread":
+            fn = (e.get("start_function") or "").lower()
+            if fn in c["load_library_names"]:
+                return ("remote_loadlib_thread", f"Remote thread at {e.get('start_function')} from {img}")
+            if any(p in img for p in c["suspicious_paths"]):
+                return ("remote_thread_userpath", f"Remote thread from user-path binary {img}")
+        elif t == "api_call" and e.get("api_name") in ("SetWindowsHookExA", "SetWindowsHookExW"):
+            if e.get("thread_id") == 0 and not e.get("is_signed", False):
+                return ("global_hook", f"Global hook installed by unsigned binary {img}")
+        elif t == "image_load":
+            if (not e.get("is_signed", False) and e.get("loaded_into_foreign_process", False)
+                    and any(p in e.get("image_loaded", "").lower() for p in c["suspicious_paths"] + ["\\evil"])):
+                return ("foreign_unsigned_load", f"Unsigned module {e.get('image_loaded')} loaded into a process that did not start it")
         elif t == "api_call":
             if (e.get("api_name") in c["callback_apis"] and not e.get("callback_module")
                     and e.get("callback_region_type") == "Private"):
@@ -104,6 +125,21 @@ class DetectorV2:
             self._emit(key, "hunt", "A unsigned user-path binary", [reason])
         elif name == "audio_capture":
             self._emit(key, "hunt", "AU1 audio capture by non-media process", [reason])
+
+        iw = self.cfg["injection_window"]
+        if name == "remote_thread_userpath":
+            self._emit(key, "hunt", "I1a-hunt remote thread from user-path binary", [reason])
+        if recent("remote_loadlib_thread", iw):
+            if recent("remote_rwx_alloc", iw) and recent("remote_write", iw):
+                self._emit(key, "alert", "I1a classic DLL injection chain",
+                           [sig["remote_rwx_alloc"][1], sig["remote_write"][1], sig["remote_loadlib_thread"][1]])
+            elif name == "remote_loadlib_thread":
+                self._emit(key, "alert", "I1a remote thread at LoadLibrary", [reason])
+        if recent("global_hook", iw):
+            self._emit(key, "hunt", "I1b global hook by unsigned binary", [sig["global_hook"][1]])
+        if recent("global_hook", iw) and recent("foreign_unsigned_load", iw):
+            self._emit(key, "alert", "I1b hook-based DLL injection",
+                       [sig["global_hook"][1], sig["foreign_unsigned_load"][1]])
 
         lw, aw = self.cfg["loader_window"], self.cfg["audio_window"]
         if recent("exec_mem", lw) and recent("exec_run", lw):
