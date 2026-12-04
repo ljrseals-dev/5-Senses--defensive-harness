@@ -10,3 +10,10 @@
   Without it they are UNVALIDATED. The detector tests use synthetic events only.
 - Only 3 of about 48 cocomelonc posts were read. Execution methods beyond EnumDesktopsA, other callbacks, fibers,
   injection and others are not covered or tested. See docs/COVERAGE_MAP_cocomelonc.md.
+
+## v2 additions
+- Persistence rules (P1 to P4) come from two READ posts (pers-10, pers-12) and are drafts. Field names are placeholders; real Sysmon event data may differ.
+- Acoustic rules (AU1, AU2) come from a talk abstract and snippets only. The full source was said to be released after the session and was not read. Audio-stream telemetry is not standard in Sysmon, so these are UNVALIDATED until you confirm a source.
+- Injection (I1) is SPEC only. The injection posts were not read.
+- 16 v2 tests pass on synthetic events. They check logic, not real detection, and never ran on real telemetry or in CI.
+- Several items in the requested scope list could not be confirmed, and some post numbers conflict with search results. See docs/ROADMAP.md section 1.

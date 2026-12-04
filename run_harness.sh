@@ -2,6 +2,8 @@
 # Entry point for the defensive security harness (EXPERIMENTAL, untested draft).
 # Usage:
 #   ./run_harness.sh detections            run the correlation unit tests (safe, local, no network)
+#   ./run_harness.sh v2                    run the v2 detector tests (safe, local)
+#   ./run_harness.sh families              print the family/evidence/rule-status table
 #   ./run_harness.sh apply-5senses DIR     apply patches + tests + docs to a 5-Senses checkout (git branch)
 #   ./run_harness.sh test-5senses  DIR     run the hardening tests inside that checkout
 #   ./run_harness.sh lab-offline   DIR     offline/zero-telemetry test (VM ONLY, writes nothing persistent)
@@ -16,6 +18,10 @@ need_dir() { [ -d "$target/body_of_secrets" ] || { echo "Pass the path of a 5-Se
 case "$cmd" in
   detections)
     python3 -m pytest "$HERE/detections/ntt-loader/correlation" -q ;;
+  v2)
+    cd "$HERE" && python3 -m pytest tests -q ;;
+  families)
+    cd "$HERE" && python3 -m harness.registry ;;
   apply-5senses)
     need_dir; cd "$target"
     git checkout -b hardening-harness 2>/dev/null || git checkout hardening-harness

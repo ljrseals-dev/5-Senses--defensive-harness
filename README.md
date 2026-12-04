@@ -6,6 +6,9 @@ A lab-bound, defensive-only harness with two parts, wired behind one entry point
 ## Layout
 ```
 run_harness.sh                      single entry point (and Makefile wrappers)
+harness/                            v2: evidence-labelled family registry + windowed detector (in memory only)
+rules/persistence, rules/acoustic   v2 Sigma drafts (persistence from READ posts; acoustic from an abstract)
+tests/                              v2 detector tests (synthetic events)
 detections/ntt-loader/              benign "transform, recover, execute" loader family
   sigma/rules.yml                   behavioral rules (A hunting lead; B, B2, C, G medium)
   yara/loader_traits.yar            hunting leads (do not auto-block)
@@ -25,7 +28,9 @@ docs/                               principles, limitations, cocomelonc coverage
 
 ## Quick start
 ```
-./run_harness.sh detections                 # safe: unit-tests the correlation logic
+./run_harness.sh detections                 # safe: unit-tests the loader correlation logic
+./run_harness.sh v2                         # safe: runs the v2 detector tests
+./run_harness.sh families                   # prints the family/evidence/rule-status table
 ./run_harness.sh apply-5senses ~/5-Senses   # patches onto a new git branch
 ./run_harness.sh test-5senses  ~/5-Senses
 ./run_harness.sh lab-offline   ~/5-Senses   # VM ONLY

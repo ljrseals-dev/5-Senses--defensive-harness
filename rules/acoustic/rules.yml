@@ -1,0 +1,40 @@
+# EXPERIMENTAL. Built from a talk ABSTRACT and search snippets only; full source was not read.
+# Needs audio-stream telemetry (Windows audio ETW or EDR). Without it these rules are UNVALIDATED.
+# Evidence: abstract says payload is FSK-encoded, demodulated via Goertzel, DFT-keyed, delivered speaker -> air -> microphone.
+# One post snippet (tricks-62) states a media player only produces sound; a separate receiver must already be listening.
+title: Non-Media Process Opens Audio Capture Stream
+id: dsh-aud-0001
+status: experimental
+description: AU1. Hunting lead. The receive side of the channel needs a process listening on a microphone.
+logsource: {category: audio_stream_open, product: windows}
+detection:
+  selection:
+    Direction: 'capture'
+  filter_media_and_comms:
+    Image|endswith: ['\\Teams.exe','\\Zoom.exe','\\chrome.exe','\\msedge.exe','\\firefox.exe','\\Discord.exe','\\audiodg.exe','\\SoundRecorder.exe']
+  condition: selection and not filter_media_and_comms
+falsepositives: [Voice assistants, dictation, games with voice chat, conferencing apps not in the list]
+level: low
+---
+title: Audio Capture Stream From Unsigned Binary In User-Writable Path
+id: dsh-aud-0002
+status: experimental
+description: "AU1b. Narrower hunting lead: capture stream opened by an unsigned binary in a user-writable path."
+logsource: {category: audio_stream_open, product: windows}
+detection:
+  selection:
+    Direction: 'capture'
+    Image|contains: ['\\Users\\', '\\AppData\\', '\\Temp\\', '\\Downloads\\']
+    Signed: 'false'
+  condition: selection
+level: medium
+---
+title: Audio Capture Followed By Executable Memory In Same Process
+id: dsh-aud-0003
+status: experimental
+description: AU2. Correlation rule implemented in harness/detector_v2.py. Audio capture plus (private memory made executable) plus (unbacked thread or callback), same ProcessGuid, within 5 minutes.
+logsource: {category: correlation, product: harness}
+detection:
+  selection: {Correlation: 'AU2'}
+  condition: selection
+level: high

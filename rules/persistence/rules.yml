@@ -1,0 +1,67 @@
+# EXPERIMENTAL. Built from two READ posts (pers-10 IFEO, pers-12 Accessibility Features).
+# Field names are placeholders for your Sysmon/EDR schema. Needs lab tuning. Not validated on real telemetry.
+title: IFEO Debugger Value Set For Common Target
+id: dsh-pers-0001
+status: experimental
+description: P1. Setting an IFEO Debugger value redirects execution of the named image. Seen in pers-10 (second variant) and pers-12 (sethc.exe).
+logsource: {category: registry_set, product: windows}
+detection:
+  selection:
+    TargetObject|contains: '\\Image File Execution Options\\'
+    TargetObject|endswith: '\\Debugger'
+  filter_known_tools:
+    Image|endswith: ['\\MsMpEng.exe']
+  condition: selection and not filter_known_tools
+falsepositives: [Developers attaching debuggers, some security tools]
+level: high
+tags: [attack.t1546.012]
+---
+title: SilentProcessExit MonitorProcess Configured
+id: dsh-pers-0002
+status: experimental
+description: P2. pers-10 sets GlobalFlag 512 under IFEO plus ReportingMode and MonitorProcess under SilentProcessExit so a program runs when the target exits (launched via WerFault.exe per the post).
+logsource: {category: registry_set, product: windows}
+detection:
+  selection_monitor:
+    TargetObject|contains: '\\SilentProcessExit\\'
+    TargetObject|endswith: ['\\MonitorProcess', '\\ReportingMode']
+  selection_flag:
+    TargetObject|contains: '\\Image File Execution Options\\'
+    TargetObject|endswith: '\\GlobalFlag'
+  condition: selection_monitor or selection_flag
+falsepositives: [Application verifier or debugging workflows]
+level: high
+tags: [attack.t1546.012]
+---
+title: Accessibility Feature Binary Targeted By IFEO
+id: dsh-pers-0003
+status: experimental
+description: P3. pers-12 lists sethc, utilman, osk, Magnify, Narrator and DisplaySwitch as targets.
+logsource: {category: registry_set, product: windows}
+detection:
+  selection_ifeo:
+    TargetObject|contains: '\\Image File Execution Options\\'
+  selection_target:
+    TargetObject|contains:
+      - 'sethc.exe'
+      - 'utilman.exe'
+      - 'osk.exe'
+      - 'Magnify.exe'
+      - 'Narrator.exe'
+      - 'DisplaySwitch.exe'
+  condition: selection_ifeo and selection_target
+level: high
+tags: [attack.t1546.008]
+---
+title: Child Of WerFault Running From User-Writable Path
+id: dsh-pers-0004
+status: experimental
+description: P4. pers-10 notes WerFault.exe becomes the parent of the MonitorProcess program. Hunting lead; WerFault legitimately spawns few children.
+logsource: {category: process_creation, product: windows}
+detection:
+  selection:
+    ParentImage|endswith: '\\WerFault.exe'
+    Image|contains: ['\\Users\\', '\\Temp\\', '\\Downloads\\']
+  condition: selection
+level: medium
+tags: [attack.t1546.012]

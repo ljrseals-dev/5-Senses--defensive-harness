@@ -100,3 +100,8 @@ signatures are rejected in the harness for that reason. Coverage is judged by ex
   false-positive rate for legitimate callback APIs, and behavior on the 45 unread posts.
 - Rule G's API list (EnumDesktops*, EnumWindows, EnumChildWindows, EnumSystemLocalesA, EnumTimeFormatsA) is a starting set
   inferred from one API seen in 3 posts plus common callback-taking APIs. It is not exhaustive.
+
+## v2 update (read: pers-10, pers-12; abstract: hack.lu 2026 acoustic talk)
+- pers-10 (IFEO): sets GlobalFlag 512 under IFEO plus ReportingMode and MonitorProcess under SilentProcessExit, so a program runs when the target exits (parent WerFault.exe per the post); a second variant sets an IFEO Debugger value. Rules P1, P2, P4.
+- pers-12 (Accessibility Features): IFEO Debugger on sethc.exe (and the post lists utilman, osk, Magnify, Narrator, DisplaySwitch). Rule P3. The post names APT3, APT29 and APT41 as users of sticky-keys persistence.
+- Acoustic talk abstract: FSK transport, Goertzel demodulation, DFT-keyed payload, speaker to microphone, then execution; says entropy and signature scanning are defeated. Rules AU1, AU2 (hunting and correlation only).
