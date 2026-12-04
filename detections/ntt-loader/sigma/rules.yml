@@ -1,0 +1,40 @@
+# EXPERIMENTAL. Field names are placeholders for your EDR/ETW schema. Needs lab tuning.
+# Class: A = hunting lead, B/C = medium confidence, D = correlation (see correlation/detector.py)
+title: Unsigned Binary From User-Writable Path
+id: dsh-ntt-0001
+status: experimental
+logsource: {category: process_creation, product: windows}
+detection:
+  selection:
+    Image|contains: ['\\Users\\', '\\AppData\\Local\\Temp\\', '\\Downloads\\', '\\Desktop\\']
+  filter_signed:
+    SignatureStatus: 'Valid'
+  condition: selection and not filter_signed
+level: low
+tags: [attack.t1027]
+---
+title: Private Memory Made Executable In Non-JIT Process
+id: dsh-ntt-0002
+status: experimental
+logsource: {category: memory_protection_change, product: windows}
+detection:
+  selection:
+    NewProtection|contains: ['EXECUTE_READ', 'EXECUTE_READWRITE']
+    RegionType: 'Private'
+  filter_jit:
+    Image|endswith: ['\\chrome.exe','\\msedge.exe','\\firefox.exe','\\java.exe','\\node.exe','\\dotnet.exe']
+  condition: selection and not filter_jit
+level: medium
+tags: [attack.t1620, attack.t1027]
+---
+title: Thread Start Address In Unbacked Memory
+id: dsh-ntt-0003
+status: experimental
+logsource: {category: create_thread, product: windows}
+detection:
+  selection: {StartModule: ''}
+  filter_known:
+    SourceImage|endswith: ['\\csrss.exe','\\MsMpEng.exe']
+  condition: selection and not filter_known
+level: medium
+tags: [attack.t1620]

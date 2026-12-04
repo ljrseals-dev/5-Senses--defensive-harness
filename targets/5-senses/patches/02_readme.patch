@@ -1,0 +1,52 @@
+--- a/README.md
++++ b/README.md
+@@ -49,6 +49,31 @@ body-of-secrets neural mlp
+ body-of-secrets ngram --train data/sample_corpus/hopfield_notes.txt --generate
+ ```
+ 
++---
++
++## Optional: remote LLM providers (off by default)
++
++5-Senses runs fully offline. A remote LLM is an opt-in plugin, and it sends your prompts
++off your machine. Having an API key on your system is **not** enough to turn it on.
++
++To enable a provider you must set **both** of these, plus a key:
++
++```bash
++pip install -e ".[openai]"        # or ".[anthropic]"
++export BOS_ALLOW_REMOTE=1
++export BOS_PROVIDER=openai        # or: anthropic
++export OPENAI_API_KEY=...         # or ANTHROPIC_API_KEY
++```
++
++A `.env` file is **not** loaded automatically. To use one, copy `.env.example` to `.env`
++and set `BOS_LOAD_DOTENV=1` in your shell first.
++
++Only set `OPENAI_BASE_URL` to a server you trust. It receives your prompts.
++
++**Upgrading from an earlier version:** previously a key alone selected a provider
++automatically and `.env` was read on import. Now you must set `BOS_ALLOW_REMOTE=1` and
++`BOS_PROVIDER` yourself.
++
+ ---
+ 
+ ## Anatomical Architecture
+@@ -83,6 +108,17 @@ body-of-secrets ngram --train data/sample_corpus/hopfield_notes.txt --generate
+ - Provider isolation (domain logic never talks directly to a vendor SDK)
+ - Explicit truth-status vocabulary
+ - Fully auditable
++
++---
++
++## Import safety
++
++`body-of-secrets import` is fail-closed and conservative:
++
++- Symbolic links are skipped, and files that resolve outside the import folder are skipped.
++- Documents larger than 10 MiB are rejected.
++- Only plain-text documents with a matching extension are accepted, and each file must
++  pass the ingest gate before anything is written to the archive.
+ 
+ ---
+ 

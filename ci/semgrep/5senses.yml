@@ -1,0 +1,67 @@
+# .semgrep/5senses.yml  (EXPERIMENTAL, needs tuning against the real codebase)
+# Project-specific rules for the review findings. Local file only; nothing is uploaded.
+rules:
+  - id: bos-no-unsafe-deserialization
+    languages: [python]
+    severity: ERROR
+    message: Unsafe deserialization can execute code from untrusted files. Use JSON or numpy with allow_pickle=False.
+    pattern-either:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)
+      - pattern: numpy.load(..., allow_pickle=True)
+      - pattern: np.load(..., allow_pickle=True)
+      - pattern: yaml.load(...)
+
+  - id: bos-no-dynamic-exec
+    languages: [python]
+    severity: ERROR
+    message: Dynamic code execution is not expected in this project.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - pattern: os.system(...)
+
+  - id: bos-subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: subprocess with shell=True invites command injection.
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+
+  - id: bos-network-import-outside-providers
+    languages: [python]
+    severity: WARNING
+    message: Network libraries should only be imported inside brain/providers.py (provider isolation, offline-by-default).
+    pattern-either:
+      - pattern: import requests
+      - pattern: import urllib.request
+      - pattern: import http.client
+      - pattern: import socket
+      - pattern: import aiohttp
+    paths:
+      exclude:
+        - body_of_secrets/brain/providers.py
+        - tests/
+
+  - id: bos-sql-string-building
+    languages: [python]
+    severity: ERROR
+    message: Build SQL with parameters (?), not string formatting.
+    pattern-either:
+      - pattern: $CUR.execute(f"...", ...)
+      - pattern: $CUR.execute("..." % ..., ...)
+      - pattern: $CUR.execute("...".format(...), ...)
+    paths:
+      exclude:
+        - tests/
+
+  - id: bos-rglob-without-symlink-check
+    languages: [python]
+    severity: WARNING
+    message: rglob follows symlinks. Check is_symlink() and resolve the path against the import root (review finding #3).
+    pattern: $P.rglob(...)
+
+  - id: bos-read-bytes-no-size-limit
+    languages: [python]
+    severity: INFO
+    message: read_bytes() has no size cap. Stat the file first and reject oversized input (review finding #3).
+    pattern: $P.read_bytes()

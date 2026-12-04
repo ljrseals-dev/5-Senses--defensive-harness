@@ -1,0 +1,42 @@
+# defensive-security-harness
+
+A lab-bound, defensive-only harness with two parts, wired behind one entry point (`run_harness.sh`).
+**Everything here is an experimental, untested draft.**
+
+## Layout
+```
+run_harness.sh                      single entry point (and Makefile wrappers)
+detections/ntt-loader/              benign "transform, recover, execute" loader family
+  sigma/rules.yml                   behavioral rules (A hunting lead, B/C medium)
+  yara/loader_traits.yar            hunting leads (do not auto-block)
+  correlation/detector.py + tests   per-process scoring in a 60 s window (in memory only)
+targets/5-senses/                   hardening for github.com/ljrseals-dev/5-Senses
+  patches/                          symlink + 10 MiB limits, explicit remote-provider opt-in, README
+  tests/test_hardening.py           16 tests for the patched behavior
+  config/env.example                new opt-in switches, all off by default
+ci/                                 security workflow (bandit, semgrep, pip-audit) + custom semgrep rules
+validation/lab/                     offline / zero-telemetry test, SCREEN-ONLY, writes nothing persistent
+validation/optional-with-logs/      same test but writes result files (optional, VM only)
+docs/                               principles and limitations
+```
+
+## Quick start
+```
+./run_harness.sh detections                 # safe: unit-tests the correlation logic
+./run_harness.sh apply-5senses ~/5-Senses   # patches onto a new git branch
+./run_harness.sh test-5senses  ~/5-Senses
+./run_harness.sh lab-offline   ~/5-Senses   # VM ONLY
+```
+
+## Wiring (how the parts connect)
+- `apply-5senses` applies the patches, tests, env example, and semgrep rules to the target checkout.
+- The CI workflow (`ci/github-workflows/security.yml`) reads `.semgrep/5senses.yml` placed there by `apply-5senses`.
+  It is NOT auto-copied because every `<PIN_SHA>` must be replaced with a real commit SHA first.
+- `lab-offline` checks the claims the README patch makes (offline by default, opt-in providers).
+- The NTT detections are independent of 5-Senses; they share only the principles and the validation approach.
+
+## Safety
+Defensive use in an isolated, authorized lab only. See `docs/PRINCIPLES.md` and `docs/LIMITATIONS.md`.
+Minimal logging by design: nothing here sends data anywhere.
+
+License: MIT.

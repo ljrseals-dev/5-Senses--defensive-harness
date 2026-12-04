@@ -1,0 +1,168 @@
+From: defensive review (EXPERIMENTAL, untested draft; apply on a branch and run `make test`)
+Subject: [PATCH] Harden import (symlinks, size cap) and require explicit provider opt-in
+
+Adds NO logging or telemetry. Failures are raised/printed to the caller only.
+
+--- a/body_of_secrets/scan/gate.py
++++ b/body_of_secrets/scan/gate.py
+@@ -1,6 +1,7 @@
+ """Fail-closed document-ingest scanning primitives (no scanner dependency)."""
+ 
+ from __future__ import annotations
+ 
+ import hashlib
+ import tempfile
+ from datetime import datetime, timezone
+ from pathlib import Path
+ from typing import Protocol
+ 
+ from .models import ScanRecord
+ 
++# Upper bound for a single imported document. Prevents memory exhaustion from huge files.
++MAX_DOCUMENT_BYTES = 10 * 1024 * 1024  # 10 MiB
++
+ 
+ class IngestRejected(Exception):
+     """Raised when a document cannot be proven safe to index."""
+@@ -64,9 +67,20 @@ class IngestGate:
+     def enforce(self, path: Path, *, declared_ext: str) -> tuple[ScanRecord, bytes]:
+         path = Path(path)
+         extension = (declared_ext or "").lower()
+         try:
+-            data = path.read_bytes()
++            # Reject symlinks outright and enforce a size cap before reading.
++            if path.is_symlink():
++                raise IngestRejected("symbolic links cannot be imported")
++            size = path.stat().st_size
++            if size > MAX_DOCUMENT_BYTES:
++                raise IngestRejected(
++                    f"document exceeds the {MAX_DOCUMENT_BYTES}-byte import limit"
++                )
++            data = path.read_bytes()
+         except OSError as exc:
+             raise IngestRejected(f"cannot read document for scanning: {exc}") from exc
++        if len(data) > MAX_DOCUMENT_BYTES:  # file grew between stat and read
++            raise IngestRejected("document exceeds the import limit")
+         if not data:
+             raise IngestRejected("empty documents cannot be imported")
+         digest = hashlib.sha256(data).hexdigest()
+
+--- a/body_of_secrets/interface/cli.py
++++ b/body_of_secrets/interface/cli.py
+@@ -60,22 +60,45 @@ def _cmd_import(args: argparse.Namespace) -> int:
+     archive = Archive(args.db)
+     path = Path(args.path)
+-    if path.is_file():
++    if path.is_symlink():
++        print(f"Refusing to import a symbolic link: {path}", file=sys.stderr)
++        archive.close()
++        return 1
++    if path.is_file():
+         doc_id = archive.import_text_file(path, source=args.source or str(path))
+         print(f"Imported file → {doc_id}")
+     elif path.is_dir():
++        root = path.resolve()
+         count = 0
+-        for f in sorted(path.rglob("*")):
+-            if f.is_file() and f.suffix.lower() in {".txt", ".md", ".rst", ".text"}:
+-                doc_id = archive.import_text_file(f, source=args.source or str(f))
+-                print(f"  {f.name} → {doc_id}")
+-                count += 1
+-        print(f"Imported {count} documents.")
++        skipped = 0
++        for f in sorted(path.rglob("*")):
++            if f.suffix.lower() not in {".txt", ".md", ".rst", ".text"}:
++                continue
++            # Skip symlinks and anything that resolves outside the import root.
++            if f.is_symlink() or not f.is_file() or not f.resolve().is_relative_to(root):
++                skipped += 1
++                continue
++            try:
++                doc_id = archive.import_text_file(f, source=args.source or str(f))
++            except Exception as exc:  # one bad file must not abort the whole import
++                skipped += 1
++                print(f"  skipped {f.name}: {type(exc).__name__}", file=sys.stderr)
++                continue
++            print(f"  {f.name} → {doc_id}")
++            count += 1
++        print(f"Imported {count} documents, skipped {skipped}.")
+     else:
+         print(f"Path not found: {path}", file=sys.stderr)
+         archive.close()
+         return 1
+
+--- a/body_of_secrets/config.py
++++ b/body_of_secrets/config.py
+@@ -1,13 +1,17 @@
+ """Environment-driven configuration."""
+ 
+ from __future__ import annotations
+ 
+ import os
+ from dataclasses import dataclass
+ 
+ from dotenv import load_dotenv
+ 
+-load_dotenv()
++# Do not auto-load a .env from whatever directory the process happens to run in.
++# Users opt in explicitly: set BOS_LOAD_DOTENV=1 (or export variables themselves).
++if os.getenv("BOS_LOAD_DOTENV") == "1":
++    load_dotenv()
+ 
+ 
+ @dataclass(frozen=True)
+@@ -17,6 +21,7 @@ class Settings:
+     openai_base_url: str | None
+     anthropic_api_key: str | None
+     anthropic_model: str | None
+     preferred_provider: str | None
++    allow_remote: bool
+ 
+     @classmethod
+     def from_env(cls) -> Settings:
+@@ -29,6 +34,8 @@ class Settings:
+             anthropic_api_key=os.getenv("ANTHROPIC_API_KEY"),
+             anthropic_model=os.getenv("BOS_ANTHROPIC_MODEL", "claude-sonnet-4-20250514"),
+             preferred_provider=os.getenv("BOS_PROVIDER"),
++            # Remote providers are OFF unless the user explicitly sets BOS_ALLOW_REMOTE=1.
++            allow_remote=os.getenv("BOS_ALLOW_REMOTE") == "1",
+         )
+
+--- a/body_of_secrets/brain/providers.py
++++ b/body_of_secrets/brain/providers.py
+@@ -105,8 +105,24 @@ class AnthropicProvider:
+         return "\n".join(parts)
+ 
+ 
+ def default_provider() -> LLMProvider:
+-    """Select a provider based on environment configuration."""
++    """Select a provider based on environment configuration.
++
++    Remote providers require explicit opt-in (BOS_ALLOW_REMOTE=1) AND an explicit
++    BOS_PROVIDER choice. A stray API key alone never sends data off the machine.
++    """
++    if not SETTINGS.allow_remote:
++        raise RuntimeError(
++            "Remote LLM providers are disabled (offline by default). "
++            "Set BOS_ALLOW_REMOTE=1 and BOS_PROVIDER=openai|anthropic to enable one, "
++            "or pass a custom LLMProvider to Engine(provider=...)."
++        )
+     preferred = (SETTINGS.preferred_provider or "").lower()
+ 
+     if preferred == "anthropic" and SETTINGS.anthropic_api_key:
+         return AnthropicProvider()
+     if preferred == "openai" and SETTINGS.openai_api_key:
+         return OpenAICompatibleProvider()
+ 
+-    # First available wins
+-    if SETTINGS.openai_api_key:
+-        return OpenAICompatibleProvider()
+-    if SETTINGS.anthropic_api_key:
+-        return AnthropicProvider()
+-
+     raise RuntimeError(
+-        "No LLM provider configured. Set OPENAI_API_KEY or ANTHROPIC_API_KEY, "
+-        "or pass a custom LLMProvider to Engine(provider=...)."
++        "BOS_PROVIDER must be 'openai' or 'anthropic' with its API key set. "
++        "No provider was selected automatically."
+     )
