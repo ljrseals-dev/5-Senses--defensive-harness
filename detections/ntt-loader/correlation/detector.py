@@ -1,4 +1,4 @@
-"""Per-process correlation (EXPERIMENTAL). Field names are placeholders for your EDR schema.
+"""Per-process correlation (EXPERIMENTAL). Alert = (B or B2) AND (C or G) within the window, score >= threshold. Field names are placeholders for your EDR schema.
 Keeps state in memory only. Writes nothing to disk. Prints alerts to the screen."""
 from __future__ import annotations
 import time
@@ -8,6 +8,7 @@ CONFIG = {
     "suspicious_paths": ["\\users\\", "\\appdata\\local\\temp\\", "\\downloads\\", "\\desktop\\"],
     "jit_allowlist": ["\\chrome.exe", "\\msedge.exe", "\\firefox.exe", "\\java.exe", "\\node.exe", "\\dotnet.exe"],
     "thread_exemptions": ["\\csrss.exe", "\\msmpeng.exe"],
+    "callback_apis": ["EnumDesktopsA", "EnumDesktopsW", "EnumWindows", "EnumChildWindows", "EnumSystemLocalesA", "EnumTimeFormatsA"],
     "entropy_threshold": 7.5,
     "alert_threshold": 70,
     "window_seconds": 60,
@@ -32,6 +33,18 @@ class MemoryThreatDetector:
             if ("EXECUTE" in e.get("new_protection", "") and e.get("region_type") == "Private"
                     and not any(j in img for j in cfg["jit_allowlist"])):
                 return ("rx_private", 35, f"Private memory made executable in {img}")
+        elif t == "memory_allocation":
+            img = e.get("image_name", "").lower()
+            if ("EXECUTE" in e.get("protection", "") and e.get("region_type") == "Private"
+                    and not any(j in img for j in cfg["jit_allowlist"])):
+                return ("exec_alloc", 35, f"Private allocation created executable in {img}")
+        elif t == "api_call":
+            img = e.get("image_name", "").lower()
+            api = e.get("api_name", "")
+            if (api in cfg["callback_apis"] and not e.get("callback_module")
+                    and e.get("callback_region_type") == "Private"
+                    and not any(x in img for x in cfg["thread_exemptions"])):
+                return ("callback_unbacked", 35, f"Callback API {api} called with unbacked pointer in {img}")
         elif t == "thread_create":
             src = e.get("source_image", "").lower()
             if not e.get("start_module") and not any(x in src for x in cfg["thread_exemptions"]):
@@ -57,7 +70,10 @@ class MemoryThreatDetector:
         for e in events:
             key, score, reasons = self.analyze_event(e)
             st = self.state[key]
-            if score >= self.config["alert_threshold"] and not st["alerted"]:
+            sig = set(st["signals"])
+            exec_mem = bool(sig & {"rx_private", "exec_alloc"})       # B or B2
+            exec_run = bool(sig & {"unbacked_thread", "callback_unbacked"})  # C or G
+            if exec_mem and exec_run and score >= self.config["alert_threshold"] and not st["alerted"]:
                 st["alerted"] = True
                 alert = {"process": key, "score": score, "reasons": reasons}
                 self.alerts.append(alert)

@@ -1,7 +1,6 @@
 # .github/workflows/security.yml  (EXPERIMENTAL, untested draft)
 # Adds static analysis and dependency auditing for 5-Senses.
-# Replace each <PIN_SHA> with the full commit SHA of the action version you trust
-# (look it up on the action's releases page), keep the version in the comment.
+# Actions are pinned to commit SHAs (looked up 2026-12-04). Re-verify before relying on them; update on upgrade.
 name: Security checks
 
 on:
@@ -25,10 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@<PIN_SHA>        # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09        # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-python@<PIN_SHA>    # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1    # v6
         with:
           python-version: "3.12"
           cache: pip
@@ -39,7 +38,7 @@ jobs:
         run: bandit -r body_of_secrets -ll -ii -f json -o bandit.json || true
       - name: Fail on findings
         run: bandit -r body_of_secrets -ll -ii
-      - uses: actions/upload-artifact@<PIN_SHA> # v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: bandit-report
@@ -50,10 +49,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@<PIN_SHA>        # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09        # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-python@<PIN_SHA>    # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1    # v6
         with:
           python-version: "3.12"
       - name: Install semgrep
@@ -67,10 +66,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@<PIN_SHA>        # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09        # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-python@<PIN_SHA>    # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1    # v6
         with:
           python-version: "3.12"
           cache: pip
@@ -84,7 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@<PIN_SHA>        # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09        # v5
         with:
           persist-credentials: false
       - name: Block committed env files and keys

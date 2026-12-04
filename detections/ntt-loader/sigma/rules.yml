@@ -38,3 +38,35 @@ detection:
   condition: selection and not filter_known
 level: medium
 tags: [attack.t1620]
+---
+title: Private Allocation Created Already Executable In Non-JIT Process
+id: dsh-ntt-0004
+status: experimental
+description: Rule B2. Covers RWX-at-allocation (VirtualAlloc with PAGE_EXECUTE_READWRITE), which has no later protection-change event. Placeholder fields; needs allocation telemetry from an EDR or ETW.
+logsource: {category: memory_allocation, product: windows}
+detection:
+  selection:
+    Protection|contains: ['EXECUTE_READWRITE', 'EXECUTE_READ']
+    RegionType: 'Private'
+  filter_jit:
+    Image|endswith: ['\\chrome.exe','\\msedge.exe','\\firefox.exe','\\java.exe','\\node.exe','\\dotnet.exe']
+  condition: selection and not filter_jit
+level: medium
+tags: [attack.t1620, attack.t1027]
+---
+title: Callback API Invoked With Pointer Into Private Unbacked Memory
+id: dsh-ntt-0005
+status: experimental
+description: Rule G. Callback-taking APIs (for example EnumDesktopsA) invoked with a function pointer that is not inside a loaded image. Needs call-argument or callback-target resolution from an EDR; otherwise UNVALIDATED. API list is a starting set, not exhaustive.
+logsource: {category: api_call, product: windows}
+detection:
+  selection_api:
+    ApiName|contains: ['EnumDesktopsA', 'EnumDesktopsW', 'EnumWindows', 'EnumChildWindows', 'EnumSystemLocalesA', 'EnumTimeFormatsA']
+  selection_target:
+    CallbackModule: ''        # empty = callback address not backed by a loaded image
+    CallbackRegionType: 'Private'
+  filter_known:
+    Image|endswith: ['\\MsMpEng.exe']
+  condition: selection_api and selection_target and not filter_known
+level: medium
+tags: [attack.t1620]

@@ -25,7 +25,8 @@ case "$cmd" in
     cp "$HERE/targets/5-senses/config/env.example" .env.example
     mkdir -p .semgrep .github/workflows
     cp "$HERE/ci/semgrep/5senses.yml" .semgrep/5senses.yml
-    echo "Applied. NOT copied: ci/github-workflows/security.yml (replace <PIN_SHA> first, then copy by hand)."
+    cp "$HERE/targets/5-senses/config/dependabot.yml" .github/dependabot.yml
+    echo "Applied. NOT copied: ci/github-workflows/security.yml (review it, then copy to .github/workflows/ by hand)."
     echo "Next: ./run_harness.sh test-5senses $target" ;;
   test-5senses)
     need_dir; cd "$target"; python3 -m pytest tests/test_hardening.py -q ;;

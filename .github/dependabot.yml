@@ -1,0 +1,15 @@
+# EXPERIMENTAL. Dependabot opens pull requests that bump pinned GitHub Action SHAs.
+# It is a GitHub-hosted service acting on this repo. Delete this file to turn it off.
+# Keep it at .github/dependabot.yml in the HARNESS repo (copy to the 5-Senses repo too if you want it there).
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "ci"
+    groups:
+      github-actions:
+        patterns: ["*"]

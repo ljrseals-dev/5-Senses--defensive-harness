@@ -1,0 +1,26 @@
+# EXPERIMENTAL. For the 5-Senses repo: put at .github/dependabot.yml
+# Dependabot is a GitHub-hosted service that opens pull requests to bump dependencies.
+# It changes nothing by itself. Delete this file to turn it off. No logging or telemetry is added to your code.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"            # reads pyproject.toml
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "deps"
+    groups:
+      python-deps:
+        patterns: ["*"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "ci"
+    groups:
+      github-actions:
+        patterns: ["*"]
