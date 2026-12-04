@@ -1,7 +1,6 @@
-# Runs the harness's own detector tests. EXPERIMENTAL.
+# Runs the harness's own tests. EXPERIMENTAL.
 # Actions are pinned to commit SHAs (looked up 2026-12-04). Re-verify before relying on them; update on upgrade.
-# Keep this file at .github/workflows/harness-tests.yml in the HARNESS repo
-# (not the 5-Senses repo; that repo's checks are in ci/github-workflows/security.yml).
+# Keep at .github/workflows/harness-tests.yml in the HARNESS repo (the 5-Senses checks are in ci/github-workflows/security.yml).
 name: Harness tests
 
 on:
@@ -18,8 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  detector-tests:
-    name: Detector tests (Python ${{ matrix.python-version }})
+  tests:
+    name: Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -33,18 +32,25 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1    # v6
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install test dependency
-        run: python -m pip install --upgrade pip pytest pyyaml
-      - name: Run correlation detector tests
-        run: python -m pytest detections/ntt-loader/correlation -q -p no:cacheprovider
-      - name: Run v2 detector tests
-        run: python -m pytest tests -q -p no:cacheprovider
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip -r requirements-dev.txt
+      - name: Run detector tests
+        run: python -m pytest -q -p no:cacheprovider
+      - name: Registry smoke test
+        run: python -m harness.registry > /dev/null
+      - name: secure-llm target (validator and tests)
+        run: |
+          python targets/secure-llm/validate_target.py
+          python -m pytest targets/secure-llm/tests -q -p no:cacheprovider
       - name: Validate YAML (Sigma, semgrep, workflows)
         run: |
           python - <<'PY'
-          import glob, yaml, sys
+          import glob, sys, yaml
+          paths = []
+          for pattern in ("detections/**/*.yml", "rules/**/*.yml", "ci/**/*.yml", ".github/**/*.yml", "targets/**/*.yml"):
+              paths += glob.glob(pattern, recursive=True)
           bad = 0
-          for p in glob.glob("detections/**/*.yml", recursive=True) + glob.glob("rules/**/*.yml", recursive=True) + glob.glob("ci/**/*.yml", recursive=True):
+          for p in sorted(set(paths)):
               try:
                   list(yaml.safe_load_all(open(p)))
                   print("ok  ", p)

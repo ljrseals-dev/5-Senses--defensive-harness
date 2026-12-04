@@ -1,0 +1,5 @@
+# test dependencies for this repo (CI installs the same)
+pytest>=7
+pyyaml>=6
+cryptography>=42
+numpy>=1.24

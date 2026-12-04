@@ -60,4 +60,14 @@ FAMILIES = {
     "rules": {"none": "N/A"},
     "primary_defense": ["inventory only; no runtime rule justified by current evidence"],
   },
+  "secure_llm_serving": {
+    "title": "LLM serving integrity: artifact audit, weight encryption, runtime integrity, telemetry, diagnostics (github.com/ljrseals-dev/secure-llm)",
+    "evidence": "READ", "posts": ["all 12 recipes, manifests and docs read in full (49 files)"],
+    "unread": ["nothing in the repository was left unread; behaviour on real GPUs, TEEs and clusters is untested"],
+    "rules": {"7.1 anti-rollback fix": "BUILT (logic tested; file modes untested)", "5.1 audit-log fixes": "BUILT (logic tested; TLS path untested)",
+              "3.1 artifact audit": "VERBATIM (repo self-test not runnable in the authoring sandbox)", "10.1 MAC chain": "VERBATIM (numpy self-test passed)",
+              "4.1/6.1/9.1 telemetry": "MODIFIED (minimal-logging options, off by default)"},
+    "primary_defense": ["artifact integrity", "attested execution", "runtime integrity", "minimal telemetry", "containment"],
+    "note": "A different scope from the loader/persistence families: this protects an LLM deployment rather than detecting malware.",
+  },
 }

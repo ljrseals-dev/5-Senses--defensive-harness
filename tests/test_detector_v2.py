@@ -35,8 +35,9 @@ def test_unrelated_registry_write_ignored():
     assert d.run([ev("registry_set", target_object=r"HKCU\Software\Vendor\Setting")]) == []
 
 def test_werfault_child_is_hunt_only():
+    """A WerFault child in a user path is a hunting lead, never an alert. Signed here so only P4 applies."""
     d = DetectorV2()
-    r = d.run([ev("process_create", image_path=r"C:\Users\x\hack.exe", parent_image=r"C:\Windows\System32\WerFault.exe", is_signed=False)])
+    r = d.run([ev("process_create", image_path=r"C:\Users\x\hack.exe", parent_image=r"C:\Windows\System32\WerFault.exe", is_signed=True)])
     assert rules(r, "hunt") == ["P4 WerFault child in user path"] and rules(r, "alert") == []
 
 def test_ifeo_repeat_fires_once():
@@ -162,3 +163,74 @@ def test_registry_marks_injection_as_read_and_built():
     from harness.families import FAMILIES
     assert FAMILIES["injection"]["evidence"] == "READ"
     assert FAMILIES["injection"]["rules"]["I1a remote thread at LoadLibrary"] == "BUILT"
+
+
+# ---- regression tests for defects found in the code review (bugs 1-6) ----
+def test_second_distinct_ifeo_target_alerts_again():
+    """Bug: dedupe was per rule, so a second, different IFEO write by the same process was silently dropped."""
+    d = DetectorV2()
+    base = r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\%s\Debugger"
+    r = d.run([ev("registry_set", target_object=base % "a.exe", ts=0), ev("registry_set", target_object=base % "b.exe", ts=5)])
+    assert len(rules(r, "alert")) == 2
+
+def test_same_ifeo_target_twice_fires_once():
+    d = DetectorV2()
+    e = ev("registry_set", target_object=r"HKLM\...\Image File Execution Options\a.exe\Debugger")
+    assert len(d.run([e, dict(e, ts=3)])) == 1
+
+def test_werfault_child_unsigned_gives_both_hunts():
+    """Bug: first matching branch returned, so the unsigned-user-path hunt was lost."""
+    d = DetectorV2()
+    r = d.run([ev("process_create", image_path=r"C:\Users\x\hack.exe", parent_image=r"C:\Windows\System32\WerFault.exe", is_signed=False)])
+    assert set(rules(r, "hunt")) == {"P4 WerFault child in user path", "A unsigned user-path binary"}
+
+def test_state_is_bounded_by_max_processes():
+    """Bug: state grew without bound (2000 benign events left 2000 entries)."""
+    from harness.config import DEFAULT_CONFIG
+    cfg = dict(DEFAULT_CONFIG, max_processes=50, state_ttl=10**9)
+    d = DetectorV2(cfg)
+    for i in range(500):
+        d.feed({"type": "registry_set", "process_guid": f"g{i}", "ts": i,
+                "target_object": r"HKLM\...\Image File Execution Options\a.exe\Debugger"})
+    assert d.tracked_processes <= 51
+
+def test_idle_processes_expire_by_ttl():
+    from harness.config import DEFAULT_CONFIG
+    cfg = dict(DEFAULT_CONFIG, state_ttl=100)
+    d = DetectorV2(cfg)
+    d.feed({"type": "registry_set", "process_guid": "old", "ts": 0,
+            "target_object": r"HKLM\...\Image File Execution Options\a.exe\Debugger"})
+    d.feed({"type": "process_create", "process_guid": "new", "ts": 1000, "image_path": r"C:\Windows\x.exe", "is_signed": True})
+    assert d.tracked_processes == 0 or d.tracked_processes == 1 and "old" not in d._state
+
+def test_detector_prints_nothing(capsys):
+    d = DetectorV2()
+    d.run([ev("registry_set", target_object=r"HKLM\...\Image File Execution Options\a.exe\Debugger")])
+    assert capsys.readouterr().out == ""
+
+def test_on_result_callback_receives_results():
+    got = []
+    d = DetectorV2(on_result=got.append)
+    d.run([ev("registry_set", target_object=r"HKLM\...\Image File Execution Options\a.exe\Debugger")])
+    assert len(got) == 1 and got[0]["tier"] == "alert"
+
+def test_missing_ts_does_not_use_wall_clock():
+    """Bug: missing ts mixed wall-clock time with synthetic timestamps, breaking windows."""
+    d = DetectorV2()
+    r = d.run([{"type": "memory_allocation", "process_guid": G, "protection": "PAGE_EXECUTE_READWRITE", "region_type": "Private", "image_name": "a.exe", "ts": 5},
+               {"type": "thread_create", "process_guid": G, "start_module": "", "source_image": "a.exe"}])
+    assert "D loader chain" in rules(r, "alert")
+
+def test_callback_api_alone_does_not_alert():
+    d = DetectorV2()
+    assert d.run([ev("api_call", api_name="EnumDesktopsA", callback_module="", callback_region_type="Private", image_name="a.exe")]) == []
+
+def test_hook_api_with_thread_specific_id_does_not_fall_into_callback_branch():
+    d = DetectorV2()
+    assert d.run([ev("api_call", api_name="SetWindowsHookExA", thread_id=77, is_signed=False, image_name="a.exe")]) == []
+
+def test_config_is_not_mutated_by_detector():
+    from harness.config import DEFAULT_CONFIG
+    before = repr(sorted(DEFAULT_CONFIG.items()))
+    DetectorV2().run([ev("registry_set", target_object=r"HKLM\...\Image File Execution Options\a.exe\Debugger")])
+    assert repr(sorted(DEFAULT_CONFIG.items())) == before

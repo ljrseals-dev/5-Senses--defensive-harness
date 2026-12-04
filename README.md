@@ -1,52 +1,57 @@
 # defensive-security-harness
 
-A lab-bound, defensive-only harness with two parts, wired behind one entry point (`run_harness.sh`).
-**Everything here is an experimental, untested draft.**
-
-## Layout
-```
-run_harness.sh                      single entry point (and Makefile wrappers)
-harness/                            v2: evidence-labelled family registry + windowed detector (in memory only)
-rules/persistence, rules/injection, rules/acoustic   v2 Sigma drafts (persistence and injection from READ posts; acoustic from an abstract)
-tests/                              v2 detector tests (synthetic events)
-detections/ntt-loader/              benign "transform, recover, execute" loader family
-  sigma/rules.yml                   behavioral rules (A hunting lead; B, B2, C, G medium)
-  yara/loader_traits.yar            hunting leads (do not auto-block)
-  correlation/detector.py + tests   per-process scoring in a 60 s window; alert = (B or B2) and (C or G); in memory only
-targets/5-senses/                   hardening for github.com/ljrseals-dev/5-Senses
-  patches/                          symlink + 10 MiB limits, explicit remote-provider opt-in, README
-  tests/test_hardening.py           16 tests for the patched behavior
-  config/env.example                new opt-in switches, all off by default
-  config/dependabot.yml             optional: monthly PRs for pip + Actions bumps (copied by apply-5senses; delete to disable)
-ci/                                 security workflow (bandit, semgrep, pip-audit) + custom semgrep rules
-validation/lab/                     offline / zero-telemetry test, SCREEN-ONLY, writes nothing persistent
-validation/optional-with-logs/      same test but writes result files (optional, VM only)
-docs/                               principles, limitations, cocomelonc coverage map (partial)
-.github/workflows/harness-tests.yml  CI for THIS repo: detector tests, YAML and shell syntax checks
-.github/dependabot.yml              monthly PRs to bump pinned action SHAs (optional; delete to disable)
-```
+A lab-bound, defensive-only harness: behavior-based detection rules and a windowed detector for the in-memory loader,
+persistence, injection and acoustic-channel families seen in a public educational malware series, plus a hardening
+bundle for the ljrseals-dev/5-Senses repository. **Everything here is an experimental, untested draft.**
+No rule has been validated on real telemetry; the tests use synthetic events only.
 
 ## Quick start
 ```
-./run_harness.sh detections                 # safe: unit-tests the loader correlation logic
-./run_harness.sh v2                         # safe: runs the v2 detector tests
-./run_harness.sh families                   # prints the family/evidence/rule-status table
-./run_harness.sh apply-5senses ~/5-Senses   # patches onto a new git branch
+pip install -r requirements-dev.txt
+./run_harness.sh v2                          # run all detector tests (safe, local, no network)
+./run_harness.sh families                    # print the family / evidence / rule-status table
+./run_harness.sh secure-llm                  # validate the vendored secure-llm target (provenance hashes + manifest invariants)
+./run_harness.sh secure-llm-tests            # its tests (needs pytest and cryptography)
+./run_harness.sh apply-5senses ~/5-Senses    # patches onto a new git branch (needs a clean checkout)
 ./run_harness.sh test-5senses  ~/5-Senses
-./run_harness.sh lab-offline   ~/5-Senses   # VM ONLY
+./run_harness.sh lab-offline   ~/5-Senses    # VM ONLY
+```
+`bash run_harness.sh <cmd>` works where the executable bit is lost. `make help` lists the same commands.
+
+## Layout
+```
+run_harness.sh, Makefile            single entry point and thin wrappers
+harness/
+  config.py                         every list, window and limit in one place (starting sets for lab tuning)
+  detector_v2.py                    windowed per-process detector: returns results, prints nothing, bounded memory
+  families.py                       technique families with an evidence label (READ / ABSTRACT / LISTED) and rule status
+  registry.py                       prints the family table
+tests/                              synthetic-event tests (detector, loader chain, regressions for fixed defects)
+rules/{persistence,injection,acoustic}/rules.yml   Sigma drafts (acoustic is from an abstract only)
+detections/ntt-loader/              Sigma rules + YARA hunting leads for the in-memory loader family
+targets/secure-llm/                 security recipes vendored from github.com/ljrseals-dev/secure-llm, with two security fixes (see its README)
+targets/5-senses/                   hardening for github.com/ljrseals-dev/5-Senses
+  patches/ 01 hardening, 02 README, 03 artifact audit
+  src/artifact_audit.py, tests/     snapshot audit (Recipe 3.1 adapted) and the hardening tests
+  config/                           env.example (opt-in switches, all off) and optional dependabot.yml
+  docs_artifact_audit.md            what was found, the gap closed, honest limits
+ci/                                 security workflow + semgrep rules, for the 5-Senses repo (not auto-copied)
+validation/lab/                     offline / zero-telemetry test, screen-only, writes nothing persistent
+validation/optional-with-logs/      the same test, writing result files (optional, VM only)
+docs/                               PRINCIPLES, LIMITATIONS, ROADMAP, COVERAGE_MAP_cocomelonc, CHANGES
+.github/                            CI for THIS repo (workflows/harness-tests.yml) and optional dependabot.yml
 ```
 
-## Wiring (how the parts connect)
-- `apply-5senses` applies the patches, tests, env example, and semgrep rules to the target checkout.
-- The CI workflow (`ci/github-workflows/security.yml`) reads `.semgrep/5senses.yml` placed there by `apply-5senses`.
-  It is NOT auto-copied, so you can review it before enabling it.
-- `.github/workflows/harness-tests.yml` tests this repo itself. It is separate from `ci/github-workflows/security.yml`, which is meant for the 5-Senses repo.
-  Both workflows are pinned to commit SHAs for actions/checkout (v4), actions/setup-python (v5) and actions/upload-artifact (v4), looked up on 2026-12-04. Re-check them before relying on them and update when you upgrade.
-- `lab-offline` checks the claims the README patch makes (offline by default, opt-in providers).
-- The NTT detections are independent of 5-Senses; they share only the principles and the validation approach.
+## How the parts connect
+- `harness/families.py` is the source of truth for what is built, drafted or only specified; the detector and Sigma files implement it.
+- `apply-5senses` applies the three patches in order, then copies the tests, env example, semgrep rules and (optional) dependabot config.
+  It refuses to run on a dirty tree and stops if a patch does not apply. It does **not** copy `ci/github-workflows/security.yml`; review it first.
+- `lab-offline` checks the claims the README patch makes (offline by default, opt-in providers). The lab scripts need a VM.
+- Both workflows pin actions to commit SHAs (checkout v5, setup-python v6, upload-artifact v4) looked up on 2026-12-04. Re-verify before relying on them.
 
-## Safety
-Defensive use in an isolated, authorized lab only. See `docs/PRINCIPLES.md` and `docs/LIMITATIONS.md`.
-Minimal logging by design: nothing here sends data anywhere.
+## Safety and logging
+Defensive use in an isolated, authorized lab only. The harness holds state in memory, writes no logs and sends nothing anywhere.
+The default lab script prints to the screen and writes nothing persistent. The with-logs variant is optional and clearly separate.
+See `docs/PRINCIPLES.md` and `docs/LIMITATIONS.md`.
 
 License: MIT.

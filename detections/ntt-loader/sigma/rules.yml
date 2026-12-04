@@ -1,5 +1,5 @@
 # EXPERIMENTAL. Field names are placeholders for your EDR/ETW schema. Needs lab tuning.
-# Class: A = hunting lead, B/C = medium confidence, D = correlation (see correlation/detector.py)
+# Class: A = hunting lead, B/C = medium confidence, D = correlation (see harness/detector_v2.py)
 title: Unsigned Binary From User-Writable Path
 id: dsh-ntt-0001
 status: experimental

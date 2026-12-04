@@ -1,0 +1,47 @@
+From: defensive review (EXPERIMENTAL, untested against the real repo; apply on a branch, run `make test`)
+Subject: [PATCH] Audit music snapshots before load; add optional external pin and anti-rollback floor
+
+Adds NO logging or telemetry. Failures raise to the caller; nothing is written.
+Requires targets/5-senses/src/artifact_audit.py to be copied to body_of_secrets/security/artifact_audit.py
+(the existing security/__init__.py is only 75 bytes, so the package should already exist; confirm).
+
+--- a/body_of_secrets/music/snapshots.py
++++ b/body_of_secrets/music/snapshots.py
+@@ -9,6 +9,7 @@ import threading
+ from datetime import datetime, timezone
+ from pathlib import Path
+
++from body_of_secrets.security.artifact_audit import audit_snapshot
+ from .hopfield import MotifMemory
+ from .ngram import MusicNGramModel
+
+@@ -20,9 +21,24 @@ def sha256_file(path):
+         for block in iter(lambda:f.read(1024*1024),b""): h.update(block)
+     return h.hexdigest()
+
++class SnapshotRejected(Exception):
++    """Raised when a snapshot fails the artifact audit and must not be loaded."""
++
+ class SnapshotStore:
+-    def __init__(self,root):
+-        self.root=Path(root); self.root.mkdir(parents=True,exist_ok=True); self.current_file=self.root/"CURRENT"
++    def __init__(self,root,*,pinned_metadata_sha256=None,min_version=None):
++        # pinned_metadata_sha256: SHA-256 of the chosen snapshot's metadata.json, from a source the
++        # snapshot directory's writer cannot also change. min_version: smallest acceptable version number.
++        self.root=Path(root); self.root.mkdir(parents=True,exist_ok=True); self.current_file=self.root/"CURRENT"
++        self._pin=pinned_metadata_sha256; self._min_version=min_version
++    def _audit(self,version):
++        result=audit_snapshot(self.root/version,pinned_metadata_sha256=self._pin,
++                              min_epoch=self._min_version,strict=False)
++        if not result.passed:
++            raise SnapshotRejected("; ".join(result.errors))
++        return result
+@@ -95,7 +111,8 @@ class SnapshotStore:
+     def load(self,version=None):
+         selected=version or (self.current_file.read_text(encoding="ascii").strip() if self.current_file.exists() else "")
+         if not selected: raise FileNotFoundError("no current music snapshot")
+-        self.verify(selected); directory=self.root/selected
++        self.verify(selected)      # existing internal-consistency check (kept)
++        self._audit(selected)      # new: format, size, symlink, external pin, anti-rollback
++        directory=self.root/selected
+         return MusicNGramModel.load(directory/"ngram_music.json"),MotifMemory.load(directory/"hopfield_patterns.json")

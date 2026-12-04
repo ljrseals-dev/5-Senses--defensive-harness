@@ -1,0 +1,152 @@
+{
+  "assets/Dockerfile.sidecar": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "c7b7bc588633d7bfd5952c0bbbff1d56829b0bf1a27897fe0ec559df912977ae",
+    "status": "verbatim"
+  },
+  "assets/docker-compose.dev.yaml": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "976332d0e62af081754909a29b967d99a0c82ced1846569476fb1fccc3f0b92d",
+    "status": "verbatim"
+  },
+  "assets/token_telemetry.schema.json": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "daea68443c30ffdf5040c571eec7cff72105a7daf99f2923defab0d22b2011a4",
+    "status": "verbatim"
+  },
+  "code/recipe_10_1_integrity_checked_deltanet.py": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "e2848bdffac8f9338f835d73e8fd224fafc084c00c320dd8ec05f84628199624",
+    "status": "verbatim"
+  },
+  "code/recipe_11_1_end_to_end_manifest.yaml": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "2b83996310e1f496da03bdd37833aa4c35bcd359a23171b85ae0c0cb39207da1",
+    "status": "verbatim"
+  },
+  "code/recipe_11_1_sidecar.py": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "73262e8f11de74eb6ee5c9cbf861ecb33f1531440ac5740fc317f3c92ffa2465",
+    "status": "verbatim"
+  },
+  "code/recipe_11_1_smoke_test.py": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "c4cfe3ac8d44170656497a7cacd34f9b40ba0f223ae56ddbe5c794a9990d20dd",
+    "status": "verbatim"
+  },
+  "code/recipe_12_1_integrity_benchmark.py": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "454557778b31d71e04d713c186ea2cca0f112f7f47fa0d53461b298fe60e1970",
+    "status": "verbatim (vendored as a dependency: required by the Recipe 11.1 smoke test)"
+  },
+  "code/recipe_1_1_deltanet_fwp.py": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "7ee25a411b9ecb85fab991b0b5210560d5ddbee1c0c90063ad27a4036a3816bd",
+    "status": "verbatim (vendored as a dependency: required by Recipe 10.1's torch layer)"
+  },
+  "code/recipe_3_1_artifact_auditor.py": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "bd2357cbd38ca9abfbf1b324003b70fd74ebe3a0feae08814ddefab77c0385ef",
+    "status": "verbatim"
+  },
+  "code/recipe_4_1_telemetry_collector.py": {
+    "origin": "ljrseals-dev/secure-llm@main + local changes",
+    "sha256": "137d2adbface1f0e4957da3be2ff75d171ec2b1114eb264f048f4c21cbab4d70",
+    "status": "modified (telemetry upgrade, previous task)"
+  },
+  "code/recipe_5_1_secure_diagnostic_agent.py": {
+    "origin": "ljrseals-dev/secure-llm@main + local fix",
+    "sha256": "2d933965e614cb1a75e094f4a9fc11bda0934ece717bd8a4dbbcedd7182df05b",
+    "status": "modified (security fix, this task)"
+  },
+  "code/recipe_6_1_token_telemetry_schema.py": {
+    "origin": "ljrseals-dev/secure-llm@main + local changes",
+    "sha256": "5c787d968f519575766c4783bdf91782702ff641326552037c888dccd89fcbc7",
+    "status": "modified (telemetry upgrade, previous task)"
+  },
+  "code/recipe_7_1_safetensors_encryption.py": {
+    "origin": "ljrseals-dev/secure-llm@main + local fix",
+    "sha256": "98b0fa0f773c7582788e2558c4c4b9be6017f98d7af1657b438d321bed6d6796",
+    "status": "modified (security fix, this task)"
+  },
+  "code/recipe_8_1_vllm_cc_deployment.yaml": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "8796d93855fec4659b3c1c3eab7e6054dfa87c80ef34a6ee231ec151045d228e",
+    "status": "verbatim"
+  },
+  "code/recipe_9_1_vllm_security_metrics.py": {
+    "origin": "ljrseals-dev/secure-llm@main + local changes",
+    "sha256": "00f3fb425d7b1880579430783317a07838d44edb22c4e36225ad58a6f478871a",
+    "status": "modified (telemetry upgrade, previous task)"
+  },
+  "code/telemetry_presets.py": {
+    "origin": "ljrseals-dev/secure-llm@main + local changes",
+    "sha256": "206f945fca132a12842de7e06f34e79d62e6df640b1ea00110c6842d813cfa0a",
+    "status": "new (telemetry upgrade)"
+  },
+  "docs/coding-log.md": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "0d94bf090f0c0fb8e2ff1eb69231d74d6bee4a41d5082dd53200b6d9f928f44f",
+    "status": "verbatim (reference)"
+  },
+  "docs/execution-notes.md": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "a79afc3c26cb3601b1c775dba72d30ea2240e0a80dc2ac7b238ec92d7f45f58e",
+    "status": "verbatim (reference)"
+  },
+  "docs/open-problems.md": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "76a83c7c367be23aead6751263c7e7b3f91ad9c78730124e47b91e75879ecb25",
+    "status": "verbatim (reference)"
+  },
+  "docs/part-ii-apple-telemetry-lessons.md": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "60c8dbf94b91a0df906c66bb26d7996f5f5c793f469c56e972c158b5a9c13ba4",
+    "status": "verbatim (reference)"
+  },
+  "docs/part-iii-weight-protection-tee.md": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "8351b0cd27df8357f5d46188183f5f25de4e354307b19b722cca734b5a7b2181",
+    "status": "verbatim (reference)"
+  },
+  "docs/part-iv-synthesis.md": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "7fa5d5ece08b5c7c61f3f1713ad89a1d8d057815708545cd34620d99600fcabf",
+    "status": "verbatim (reference)"
+  },
+  "reference/run_selftests.sh": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "49b87a838c558a0037cf78347ed211e1531aa6a032b442065e88540ab54634be",
+    "status": "verbatim (reference; expects the full repo layout)"
+  },
+  "reference/validate_repo.py": {
+    "origin": "ljrseals-dev/secure-llm@main (fetched 2026-12-04)",
+    "sha256": "30a8c52c2754afc132dd013ced632e941f3cd3e47ea3c8ccb689244e93a5ad17",
+    "status": "verbatim (reference; expects the full repo layout)"
+  },
+  "selftests.sh": {
+    "origin": "this harness",
+    "sha256": "4d4217a7af8b7dad7a2901b7b6ec06ffb9888428019315d55962c2656bcce3f2",
+    "status": "new (harness-native self-test runner)"
+  },
+  "tests/conftest.py": {
+    "origin": "this harness",
+    "sha256": "e2cfb610eac3907fcf58fdb07973e101cbcc15d68e916e9ee0597457fde5b196",
+    "status": "new"
+  },
+  "tests/test_recipe_5_1_auditlog.py": {
+    "origin": "this harness",
+    "sha256": "8f7a37ffc18ae3850035022b3a492eb29664128f593044080b0b4e2942e0fde1",
+    "status": "new (tests for the 5.1 fixes)"
+  },
+  "tests/test_recipe_7_1_fix.py": {
+    "origin": "this harness",
+    "sha256": "b80e45888a0994ff3760ce9829140a339050b211e3b6fff99c6ad901079c0926",
+    "status": "new (tests for the 7.1 fix)"
+  },
+  "validate_target.py": {
+    "origin": "this harness",
+    "sha256": "36e0c251852534aabd5dd0c26c548407fe5217b972dc84dad824e9316d804524",
+    "status": "new (harness-native validator)"
+  }
+}

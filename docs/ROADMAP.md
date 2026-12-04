@@ -20,7 +20,7 @@ Threat model = year-over-year evolution of cocomelonc's educational series. What
 | harness/families.py: evidence-labelled family registry | Built |
 | harness/detector_v2.py: windowed per-process correlation, alert vs hunt tiers | Built (synthetic tests) |
 | rules/persistence, rules/acoustic: Sigma, experimental | Draft |
-| detections/ntt-loader: v1 loader rules, YARA | Built |
+| detections/ntt-loader: Sigma rules and YARA hunting leads (the correlation logic now lives in harness/detector_v2.py) | Built |
 | Orchestrator, collectors, normalizer, validation, reporter | Spec only (lab scripts exist for the offline test) |
 
 ## 3. Safe execution and isolation
@@ -87,3 +87,10 @@ Read: #1, #44, #47, pers-10, pers-12. Read also: injection-2, injection-7. Abstr
 2. Read the acoustic source when it is released; replace AU1/AU2 assumptions with the real receive and execute chain.
 3. Map telemetry to your stack and convert rules to native queries (KQL, SPL, EQL).
 4. Run lab cases T1 to T8 in an isolated VM.
+
+
+## Addendum: secure-llm target
+The harness now also covers hardening an LLM serving deployment (artifact audit, weight encryption with anti-rollback, MAC-chained runtime integrity,
+minimal telemetry, read-only diagnostics). That is a different scope from detecting malware loaders, and the registry labels it separately
+(`secure_llm_serving`). Next steps: run the pytest files and `selftests.sh` on a real machine; pin the manifest images by digest; add TLS to syslog
+and authentication to /metrics; correct the vendored docs' arithmetic with the repository owner's approval.
